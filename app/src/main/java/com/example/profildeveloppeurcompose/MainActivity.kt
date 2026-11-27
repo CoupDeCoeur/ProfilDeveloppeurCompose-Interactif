@@ -27,18 +27,25 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +53,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.profildeveloppeurcompose.data.DeveloperProfile
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.profildeveloppeurcompose.data.Project
 import com.example.profildeveloppeurcompose.data.Skill
 import com.example.profildeveloppeurcompose.data.sampleAndroidJuniorProfile
@@ -59,11 +66,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             ProfilDeveloppeurComposeTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ProfileScreen(
-                        profile = sampleAndroidJuniorProfile(),
-                        onContactClick = {
-                            // Plus tard : ouvrir l'application email
-                        },
+                    ProfileContainer(
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -74,11 +77,33 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
+fun ProfileContainer(
+    modifier: Modifier = Modifier,
+    viewModel: ProfileViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    ProfileScreen(
+        uiState = uiState,
+        onSearchQueryChange = viewModel::onSearchQueryChange,
+        onToggleFavoriteFilter = viewModel::onToggleFavoriteFilter,
+        onFavoriteClick = viewModel::onFavoriteClick,
+        onContactClick = {},
+        modifier = modifier
+    )
+}
+
+@Composable
 fun ProfileScreen(
-    profile: DeveloperProfile,
+    uiState: ProfileUiState,
+    onSearchQueryChange: (String) -> Unit,
+    onToggleFavoriteFilter: () -> Unit,
+    onFavoriteClick: (Int) -> Unit,
     onContactClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val profile = uiState.profile
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -109,11 +134,37 @@ fun ProfileScreen(
         item {
             SectionTitle(text = "Projets")
         }
+        item {
+            ProjectSearchBar(
+                query = uiState.searchQuery,
+                onQueryChange = onSearchQueryChange
+            )
+        }
+        item {
+            ProjectFilterRow(
+                visibleCount = uiState.visibleProjects.size,
+                showOnlyFavorites = uiState.showOnlyFavorites,
+                onToggleFavoriteFilter = onToggleFavoriteFilter
+            )
+        }
+        if (uiState.visibleProjects.isEmpty()) {
+            item {
+                Text(
+                    text = "Aucun projet ne correspond à votre recherche.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         items(
-            items = profile.projects,
+            items = uiState.visibleProjects,
             key = { project -> project.id }
         ) { project ->
-            ProjectCard(project = project)
+            ProjectCard(
+                project = project,
+                isFavorite = project.id in uiState.favoriteProjectIds,
+                onFavoriteClick = { onFavoriteClick(project.id) }
+            )
         }
         item {
             SectionTitle(text = "Contact")
@@ -255,7 +306,64 @@ fun SkillCard(skill: Skill, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ProjectCard(project: Project, modifier: Modifier = Modifier) {
+fun ProjectSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        label = { Text(text = "Rechercher un projet") },
+        placeholder = { Text(text = "Titre, technologie...") },
+        leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null) },
+        singleLine = true,
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+fun ProjectFilterRow(
+    visibleCount: Int,
+    showOnlyFavorites: Boolean,
+    onToggleFavoriteFilter: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = projectCountText(visibleCount),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        FilterChip(
+            selected = showOnlyFavorites,
+            onClick = onToggleFavoriteFilter,
+            label = { Text(text = "Favoris uniquement") },
+            leadingIcon = {
+                Icon(
+                    imageVector = if (showOnlyFavorites) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        )
+    }
+}
+
+fun projectCountText(count: Int): String {
+    return if (count <= 1) "$count projet affiché" else "$count projets affichés"
+}
+
+@Composable
+fun ProjectCard(
+    project: Project,
+    isFavorite: Boolean,
+    onFavoriteClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -276,6 +384,13 @@ fun ProjectCard(project: Project, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
+                IconButton(onClick = onFavoriteClick) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = if (isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -342,7 +457,10 @@ fun ReadOnlyInfoField(
 fun ProfileScreenLightPreview() {
     ProfilDeveloppeurComposeTheme(darkTheme = false) {
         ProfileScreen(
-            profile = sampleAndroidJuniorProfile(),
+            uiState = ProfileUiState(profile = sampleAndroidJuniorProfile()),
+            onSearchQueryChange = {},
+            onToggleFavoriteFilter = {},
+            onFavoriteClick = {},
             onContactClick = {}
         )
     }
@@ -353,7 +471,10 @@ fun ProfileScreenLightPreview() {
 fun ProfileScreenDarkPreview() {
     ProfilDeveloppeurComposeTheme(darkTheme = true) {
         ProfileScreen(
-            profile = sampleAndroidJuniorProfile(),
+            uiState = ProfileUiState(profile = sampleAndroidJuniorProfile()),
+            onSearchQueryChange = {},
+            onToggleFavoriteFilter = {},
+            onFavoriteClick = {},
             onContactClick = {}
         )
     }

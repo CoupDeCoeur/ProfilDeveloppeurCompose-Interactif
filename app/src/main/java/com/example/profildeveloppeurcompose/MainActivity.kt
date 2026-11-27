@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -43,9 +45,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -415,6 +421,8 @@ fun ContactSection(
     availability: String,
     modifier: Modifier = Modifier
 ) {
+    var isExpanded by rememberSaveable { mutableStateOf(false) }
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -426,9 +434,24 @@ fun ContactSection(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ReadOnlyInfoField(label = "Email", value = email, icon = Icons.Filled.Email)
-            ReadOnlyInfoField(label = "Localisation", value = location, icon = Icons.Filled.LocationOn)
-            ReadOnlyInfoField(label = "Disponibilité", value = availability, icon = Icons.Filled.DateRange)
+            TextButton(
+                onClick = { isExpanded = !isExpanded },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = if (isExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (isExpanded) "Masquer les informations de contact" else "Afficher les informations de contact"
+                )
+            }
+            if (isExpanded) {
+                ReadOnlyInfoField(label = "Email", value = email, icon = Icons.Filled.Email)
+                ReadOnlyInfoField(label = "Localisation", value = location, icon = Icons.Filled.LocationOn)
+                ReadOnlyInfoField(label = "Disponibilité", value = availability, icon = Icons.Filled.DateRange)
+            }
         }
     }
 }

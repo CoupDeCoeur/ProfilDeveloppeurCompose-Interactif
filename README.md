@@ -1,47 +1,91 @@
-# Profil Développeur Compose – Version UI améliorée – BERRY Romain
+# 1. Profil développeur interactif BERRY Romain
 
-## Description
-Application Android en Jetpack Compose qui présente le profil d'un développeur Android junior en recherche de stage.
-Cette version reprend la première fiche « Profil développeur » et la transforme en un écran de profil plus complet : avatar, présentation, compétences, projets, zone de contact et bouton d'action.
+## 2. Description de l'application
+Application Android en Jetpack Compose qui présente mon profil de développeur Android junior sous la forme d'un petit portfolio interactif.
+En plus du profil (en-tête, présentation, compétences, contact), l'utilisateur peut maintenant :
+- 'rechercher un projet' par son titre, une technologie (ex. « Kotlin », « Git ») ou un mot de sa description ;
+- 'ajouter ou retirer un projet des favoris' avec l'icône coeur ;
+- 'afficher uniquement les projets favoris' grâce au filtre « Favoris uniquement » ;
+- 'voir le nombre de projets affichés' (« 1 projet affiché », « 3 projets affichés »), qui change avec la recherche et le filtre ;
+- 'afficher ou masquer les informations de contact'.
 
-## Capture d'écran
+Les données restent locales ("data/ProfileData.kt") : pas d'API, pas de base de données, pas de navigation.
 
-Thème clair: (screenshots/profil-clair.png) / Thème sombre: (screenshots/profil-sombre.png) 
+## 3. États gérés par l'application
+L'état principal de l'écran est regroupé dans "ProfileUiState" et géré par "ProfileViewModel" :
+- "profile" : les données du profil (nom, rôle, compétences, projets, contact) ;
+- "searchQuery" : le texte de recherche ;
+- "showOnlyFavorites" : le filtre « favoris uniquement » (activé ou non) ;
+- "favoriteProjectIds" : les identifiants des projets favoris ;
+- "visibleProjects" : la liste des projets réellement affichée, recalculée après chaque action.
 
-## Composants Compose utilisés
-- Text : nom, rôle, descriptions, titres de section, informations des cartes.
-- Button : action « Contacter » (callback "onContactClick").
-- Icon : localisation, badge de disponibilité, champs de contact et bouton.
-- Image : avatar placeholder (icône "Person" teintée avec les couleurs du thème, découpée en cercle).
-- Card : "SkillCard", "ProjectCard" et la zone de contact.
-- OutlinedTextField en lecture seule ("readOnly = true") : email, localisation et disponibilité, via le composable réutilisable "ReadOnlyInfoField".
+Le nombre de projets affichés n'est pas stocké : il est déduit de "visibleProjects.size".
 
-## Layouts utilisés
-- Column : structure verticale de l'en-tête, des cartes et de la zone de contact.
-- Row : icône + localisation sur une même ligne, titre + année d'un projet.
-- Box : "ProfileAvatar" superpose un badge « disponible » en bas à droite de l'avatar.
-- Spacer : espacements entre les éléments.
-- Surface : en-tête du profil ("primaryContainer"), zone « À propos » ("secondaryContainer") et badge.
+## 4. État local
+'Quel état avez-vous conservé directement dans un composable et pourquoi ?'
 
-## Listes : LazyColumn et LazyRow
-- LazyColumn ("ProfileScreen") : tout l'écran est une seule liste verticale (en-tête, À propos, titres, contact, bouton) et la liste des projets
-  Chaque projet est affiché par le composable réutilisable "ProjectCard".
-- LazyRow : les compétences défilent horizontalement, chacune affichée par le composable réutilisable "SkillCard" (nom + niveau).
+J'ai conservé "isExpanded" dans le composable "ContactSection". Il indique si les informations de contact (email, localisation, disponibilité) sont affichées ou masquées.
+Cet état concerne uniquement l'affichage de ce bloc : aucune autre partie de l'écran n'en a besoin et il n'a aucun lien avec les projets. Le placer dans le ViewModel n'apporterait rien.
+J'utilise "rememberSaveable" plutôt que "remember" pour que le bloc reste ouvert après une rotation de l'écran.
 
-## Choix du thème (Material Design 3)
-- ColorScheme : une palette indigo pour l'identité principale, un gris en "secondary" pour les zones d'information
-  et turquoise pour le badge de disponibilité. Deux palettes sont définies ("LightColorScheme" et "DarkColorScheme")
-  et choisies automatiquement avec "isSystemInDarkTheme()".
-- Typography ("ProfileTypography") : "headlineSmall" en gras pour le nom, "titleLarge" pour les titres de section, "titleMedium" pour les titres de carte, "bodyMedium" pour les textes.
-- Shapes ("ProfileShapes") : arrondis de 8 / 12 / 20 / 28 dp, utilisés via "MaterialTheme.shapes".
+## 5. State Hoisting
+'Pourquoi votre composable d'écran principal peut-il être considéré comme stateless ?'
+
+"ProfileScreen" ne crée et ne stocke aucun état principal. Il reçoit tout ce qu'il affiche dans le paramètre "uiState", et il reçoit les actions de l'utilisateur sous forme de callbacks :
+"onSearchQueryChange", "onToggleFavoriteFilter", "onFavoriteClick" et "onContactClick".
+Quand l'utilisateur tape une recherche ou clique sur un coeur, l'écran se contente d'appeler le callback : ce n'est pas lui qui décide comment l'état est stocké ni modifié.
+C'est pour cela que les previews peuvent l'afficher avec n'importe quel état, sans ViewModel.
+
+## 6. ViewModel
+'Quel est le rôle de votre ViewModel dans cette application ?'
+
+"ProfileViewModel" est le propriétaire de l'état principal de l'écran. Il contient le "ProfileUiState" et expose trois actions :
+- "onSearchQueryChange(query)" : met à jour le texte de recherche ;
+- "onToggleFavoriteFilter()" : active ou désactive le filtre « favoris uniquement » ;
+- "onFavoriteClick(projectId)" : ajoute le projet aux favoris, ou le retire s'il y est déjà.
+
+Après chaque action, il recalcule la liste "visibleProjects" avec la fonction "filterProjects" (recherche dans le titre, la description et les technologies, puis filtre favoris).
+Le ViewModel ne dépend d'aucun composant Compose.
+
+## 7. StateFlow
+'Comment l'interface est-elle informée lorsqu'un état change ?'
+
+Dans le ViewModel, l'état est stocké dans un "MutableStateFlow" privé : lui seul peut le modifier.
+Il expose une version publique en lecture seule, "uiState", de type "StateFlow".
+Dans "ProfileContainer", "viewModel.uiState.collectAsState()" observe ce flux.
+Quand le ViewModel publie un nouvel état (par exemple après un clic sur un coeur), Compose reçoit la nouvelle valeur et recompose automatiquement l'écran : le coeur, la liste et le compteur se mettent à jour sans autre code.
+
+Le cycle complet est  :
+
+Ecran --> ViewModel --> StateFlow --> Ecran
+
+## 8. Organisation du code
+
+- ProfileViewModel (ProfileViewModel.kt) = gère l'état principal et les actions de recherche, de filtre et de favoris
+- filterProjects (ProfileViewModel.kt) = filtre les projets selon la recherche et les favoris
+- ProfileUiState (ProfileUiState.kt) = regroupe tout l'état de l'écran dans une seule classe
+- ProfileContainer (MainActivity.kt) = récupère le ViewModel, collecte le StateFlow et transmet l'état et les callbacks à l'écran
+- ProfileScreen (MainActivity.kt) = écran principal stateless qui affiche l'état reçu dans une LazyColumn
+- ProjectSearchBar (MainActivity.kt) = champ de recherche
+- ProjectFilterRow (MainActivity.kt) = nombre de projets affichés et filtre « Favoris uniquement »
+- ProjectCard (MainActivity.kt) = carte d'un projet et son bouton favori
+- ContactSection (MainActivity.kt) = zone de contact repliable avec un état local rememberSaveable
+- ProfileHeader et AboutSection et SkillCard (MainActivity.kt) = composants d'affichage du profil
+- ProfileData.kt (dossier data) = modèles DeveloperProfile et Project et Skill, et données locales
+- ui/theme (Color.kt et Type.kt et Theme.kt) = thème Material 3 clair et sombre
+
+## 9. Capture d'écran
+
+Ecran au lancement :
+
+Ecran au lancement : screenshots/interactif-accueil.png
+
+Recherche et favoris uniquement :
+
+Recherche et favoris : screenshots/interactif-favoris.png
 
 ## Previews
-- "ProfileScreenLightPreview" : écran complet en thème clair.
-- "ProfileScreenDarkPreview" : écran complet en thème sombre.
+- '"ProfileScreenDefaultPreview"' (thème clair) : recherche vide, tous les projets affichés, aucun favori.
+- '"ProfileScreenFilteredPreview"' (thème sombre) : recherche « Kotlin », filtre favoris activé, trois projets favoris (dont un masqué par la recherche).
 
-## Quelles notions du chapitre Compose UI avez-vous réutilisées dans cette application ?
-J'ai réutilisé les composants fondamentaux (Text, Button, Icon, Image, Card, OutlinedTextField en lecture seule), les layouts
-(Column, Row, Box pour l'avatar avec badge, Spacer, Surface) et les listes modernes : une "LazyColumn" pour l'écran et les projets,
-une "LazyRow" pour les compétences, avec des cartes réutilisables ("ProjectCard", "SkillCard").
-J'ai appliqué Material Design 3 avec un thème personnalisé (ColorScheme, Typography, Shapes) en version claire et sombre.
-J'ai gardé les bonnes pratiques du premier devoir : composables courts avec paramètres, "modifier: Modifier = Modifier", callbacks et previews.
+Les deux previews appellent directement le composable stateless "ProfileScreen" avec un "ProfileUiState" construit à la main : elles ne dépendent pas du ViewModel.

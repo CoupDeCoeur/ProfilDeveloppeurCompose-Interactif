@@ -475,9 +475,9 @@ fun ReadOnlyInfoField(
 }
 
 
-@Preview(name = "Profil - Thème clair", showBackground = true, heightDp = 1400)
+@Preview(name = "1 - Recherche vide, aucun favori", showBackground = true, heightDp = 1500)
 @Composable
-fun ProfileScreenLightPreview() {
+fun ProfileScreenDefaultPreview() {
     ProfilDeveloppeurComposeTheme(darkTheme = false) {
         ProfileScreen(
             uiState = ProfileUiState(profile = sampleAndroidJuniorProfile()),
@@ -489,12 +489,27 @@ fun ProfileScreenLightPreview() {
     }
 }
 
-@Preview(name = "Profil - Thème sombre", showBackground = true, heightDp = 1400)
+@Preview(name = "2 - Recherche active, favoris uniquement", showBackground = true, heightDp = 1500)
 @Composable
-fun ProfileScreenDarkPreview() {
+fun ProfileScreenFilteredPreview() {
+    val profile = sampleAndroidJuniorProfile()
+    val searchQuery = "Kotlin"
+    val favoriteProjectIds = setOf(1, 2, 3)
+
     ProfilDeveloppeurComposeTheme(darkTheme = true) {
         ProfileScreen(
-            uiState = ProfileUiState(profile = sampleAndroidJuniorProfile()),
+            uiState = ProfileUiState(
+                profile = profile,
+                searchQuery = searchQuery,
+                showOnlyFavorites = true,
+                favoriteProjectIds = favoriteProjectIds,
+                visibleProjects = filterProjects(
+                    projects = profile.projects,
+                    searchQuery = searchQuery,
+                    showOnlyFavorites = true,
+                    favoriteProjectIds = favoriteProjectIds
+                )
+            ),
             onSearchQueryChange = {},
             onToggleFavoriteFilter = {},
             onFavoriteClick = {},
